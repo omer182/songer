@@ -39,6 +39,7 @@ export function Solo() {
   const [waiting, setWaiting] = useState(false);
   const [skipped, setSkipped] = useState(false); // this song was skipped (reveal shows "Skipped") // short pause before a new song's first clip
   const startTimer = useRef(0);
+  const startToken = useRef(0); // cancels a pending first clip when the song changes
   const saved = useRef(false);
   usePlayerStatus();
 
@@ -63,6 +64,7 @@ export function Solo() {
 
   useEffect(() => () => {
     window.clearTimeout(startTimer.current);
+    startToken.current += 1;
     void player.stop();
   }, []);
 
@@ -95,11 +97,19 @@ export function Solo() {
     setGuess(null);
     setWaiting(true);
     window.clearTimeout(startTimer.current);
-    player.preload(list[idx].uri);
-    startTimer.current = window.setTimeout(() => {
+    // Start as soon as the song is loaded: at least 0.4s (so "Loading song…" is visible), at most 4s.
+    const token = (startToken.current += 1);
+    let started = false;
+    const go = () => {
+      if (started || token !== startToken.current) return;
+      started = true;
+      window.clearTimeout(startTimer.current);
       setWaiting(false);
       play(list[idx], STAGES_MS[0]);
-    }, 1500);
+    };
+    const minWait = new Promise((r) => setTimeout(r, 400));
+    void Promise.all([player.preload(list[idx].uri), minWait]).then(go);
+    startTimer.current = window.setTimeout(go, 4000);
   }
 
   function advance(t: Try) {
@@ -129,6 +139,7 @@ export function Solo() {
   function skipSong() {
     if (!track) return;
     window.clearTimeout(startTimer.current);
+    startToken.current += 1;
     setWaiting(false);
     setSkipped(true);
     setDone(true);
@@ -248,7 +259,7 @@ export function Solo() {
       ) : (
         <div className="solo">
           <div className="topline">
-            <button className="back" onClick={() => { player.stop(); setPhase('pick'); }}>← Sources</button>
+            <button className="back" onClick={() => { window.clearTimeout(startTimer.current); startToken.current += 1; player.stop(); setPhase('pick'); }}>← Sources</button>
             <span className="muted t" dir="auto">{sourceLabel(source)}</span>
             <span className="score">{i + 1}/{pool.length} · {score} pts</span>
           </div>

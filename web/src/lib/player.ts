@@ -28,6 +28,7 @@ interface SdkPlayer {
   resume(): Promise<void>;
   seek(ms: number): Promise<void>;
   setVolume(v: number): Promise<void>;
+  getVolume(): Promise<number>;
   activateElement(): Promise<void>;
 }
 declare global {
@@ -60,6 +61,8 @@ class SongerPlayer {
   private lastPos = { pos: 0, at: 0 };
   /** How early to send "pause" so the clip ends on time; learned from how far Spotify overshoots. */
   private stopLead = 60;
+  /** Cold starts only: how long this device takes from "play" to real sound, learned from past clips. */
+  private startLatency = 900;
   private volume = 0.8;
   private clipTimer = 0;
   private clipSeq = 0;
@@ -266,7 +269,9 @@ class SongerPlayer {
     }, 500);
   }
 
-  private readonly silentPrime = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  // Only iPhones/iPads can't be muted by a web page (their media volume is read-only); Android and computers can.
+  // Turned off at runtime too if muting turns out not to work on this device.
+  private silentPrime = !/iPhone|iPad|iPod/i.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   /**
    * Resolves once the song is really playing: right track, not paused, and the position has moved past
@@ -289,6 +294,12 @@ class SongerPlayer {
     this.priming = true;
     await p.setVolume(0);
     try {
+      // Never play an audible warm-up: if the volume didn't actually go to zero, start clips the direct way instead.
+      const vol = await p.getVolume().catch(() => 0);
+      if (vol > 0.01) {
+        this.silentPrime = false;
+        return;
+      }
       await this.startOnDevice(uri, 0);
       const playing = await this.waitAudible(uri, 0, 6000, 200);
       await this.safePause();
@@ -326,6 +337,9 @@ class SongerPlayer {
     this.preparing = true;
     this.emit();
     let started: SdkState | 'cancelled';
+    // Set when the song had to be started "cold" (no silent warm-up): Spotify's "it's playing" report can then
+    // arrive well after the sound did, so the clip also gets a deadline based on this device's usual start time.
+    let cold: { sentAt: number } | null = null;
     try {
       // Queued behind any pending stop/pause, so those finish before this song starts.
       started = await this.enqueue(async () => {
@@ -335,6 +349,7 @@ class SongerPlayer {
         if (this.primedUri !== uri) await this.primeNow(uri); // computers: silent warm-up
         if (seq !== this.clipSeq) return 'cancelled' as const;
         let st: SdkState | null = null;
+        cold = null;
         if (this.primedUri === uri) {
           await p.setVolume(this.volume);
           await p.seek(fromMs);
@@ -343,6 +358,7 @@ class SongerPlayer {
         }
         // Not warmed up (phones), or the resume didn't take: have Spotify start it right at fromMs. Twice if needed.
         for (let attempt = 0; !st && attempt < 2 && seq === this.clipSeq; attempt++) {
+          cold = { sentAt: performance.now() };
           await this.startOnDevice(uri, fromMs);
           this.primedUri = uri;
           st = await this.waitAudible(uri, fromMs, 4000);
@@ -379,14 +395,21 @@ class SongerPlayer {
         if (seq === this.clipSeq) {
           this.clip = null;
           this.emit();
+          const pauseSentAt = performance.now();
           void this.enqueue(async () => {
             await this.safePause();
-            // Learn how far past the end Spotify went, and pause that much earlier next time (short clips only).
+            // Learn from where Spotify really stopped (short clips only).
             if (lenMs <= 15000) {
               const after = await p.getCurrentState().catch(() => null);
               if (after && SongerPlayer.isTrack(after, uri)) {
                 const overshoot = after.position - target;
+                // How far past the end it went: pause that much earlier next time.
                 if (Math.abs(overshoot) < 600) this.stopLead = Math.min(250, Math.max(0, this.stopLead + overshoot * 0.4));
+                // Cold start: time from "play" to real sound = time we waited minus what actually played.
+                if (cold) {
+                  const latency = pauseSentAt - cold.sentAt - (after.position - fromMs);
+                  if (latency > 0 && latency < 6000) this.startLatency = this.startLatency * 0.5 + latency * 0.5;
+                }
               }
             }
             await p.seek(0).catch(() => {});
@@ -405,8 +428,10 @@ class SongerPlayer {
         // Check often near the end, rarely during a long reveal.
         this.clipTimer = window.setTimeout(tick, Math.min(1000, Math.max(20, left - 40)));
       };
-      // Safety net in case position updates stop arriving.
-      this.fallbackTimer = window.setTimeout(finish, lenMs + 2000);
+      // Safety net in case position updates stop arriving. For a cold start it's tighter: stop when the clip
+      // should be over given this device's usual start time, even if Spotify's position report is running late.
+      const deadline = cold && lenMs <= 15000 ? Math.max(60, cold.sentAt + this.startLatency + lenMs + 120 - performance.now()) : lenMs + 2000;
+      this.fallbackTimer = window.setTimeout(finish, deadline);
       void tick();
     });
   }

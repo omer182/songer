@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MAX_STAGE, PARTY_POINTS, STAGES_MS, WRONG_PENALTY, type HostAction, type PartyState } from '../../../shared/types';
 import { getSocket, request } from '../lib/socket';
 import { Art, Logo } from '../components/bits';
+import { BuzzTimer } from '../components/BuzzTimer';
 
 // The host's phone: shows the answer privately and has the judge buttons, so the TV never spoils it.
 
@@ -120,8 +121,13 @@ export function HostPanel({ state, act: send, role }: { state: PartyState; act: 
 
         {st.phase === 'buzzed' && buzzTeam && st.buzz && (
           <div className="buzzcard" style={{ background: `color-mix(in srgb, ${buzzTeam.color} 22%, transparent)`, boxShadow: `inset 0 0 0 2px ${buzzTeam.color}` }}>
-            <span className="eyebrow" style={{ color: buzzTeam.color }}>{st.buzz.playerName} buzzed · {st.buzz.seconds}s</span>
-            <b style={{ color: buzzTeam.color, fontSize: 30 }}>{buzzTeam.name}</b>
+            <div className="row" style={{ gap: 14 }}>
+              <BuzzTimer id={`${st.songIndex}-${st.buzz.teamId}-${st.buzz.seconds}`} color={buzzTeam.color} size={64} />
+              <div className="stack tight grow">
+                <span className="eyebrow" style={{ color: buzzTeam.color }}>{st.buzz.playerName} buzzed · {st.buzz.seconds}s</span>
+                <b style={{ color: buzzTeam.color, fontSize: 30 }}>{buzzTeam.name}</b>
+              </div>
+            </div>
           </div>
         )}
         {st.toast && st.phase === 'round' && <div className="tip">{st.toast}</div>}

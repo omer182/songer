@@ -50,6 +50,19 @@ export const sfx = {
     tone(c, 'triangle', 784, t, 0.18, 0.25);
     tone(c, 'triangle', 1175, t + 0.14, 0.42, 0.25);
   },
+  /** Soft tick for each second of the answer countdown. */
+  tick() {
+    const c = ac();
+    if (!c) return;
+    tone(c, 'sine', 880, c.currentTime + 0.01, 0.07, 0.07);
+  },
+  /** Three quick beeps when the answer time runs out. */
+  timeUp() {
+    const c = ac();
+    if (!c) return;
+    const t = c.currentTime + 0.01;
+    for (let i = 0; i < 3; i++) tone(c, 'square', 660, t + i * 0.14, 0.09, 0.1);
+  },
   /** Descending "nope". */
   wrong() {
     const c = ac();

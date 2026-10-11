@@ -11,6 +11,8 @@ export const PARTY_POINTS = [5, 4, 3, 2, 1, 1] as const;
 export const ARTIST_POINTS = 1;
 /** A wrong answer costs the team this much (scores can go below zero); the team stays in the round. */
 export const WRONG_PENALTY = 1;
+/** Party: how long the team that buzzed gets to answer (shown as a countdown; the judge still rules). */
+export const ANSWER_MS = 5000;
 /** Party: "Get ready" pause before each song's first clip, while the TV loads the song silently. */
 export const GET_READY_MS = 2500;
 

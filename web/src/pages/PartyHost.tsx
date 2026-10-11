@@ -11,6 +11,7 @@ import { Art, ClipBar, CountPicker, Eq } from '../components/bits';
 import { SourcePicker } from '../components/SourcePicker';
 import { RemoteQrButton } from '../components/RemoteQr';
 import { Lyrics } from '../components/Lyrics';
+import { BuzzTimer } from '../components/BuzzTimer';
 import { usePartySounds } from '../lib/partySounds';
 import { unlockSfx } from '../lib/sfx';
 import { TopBar } from './Home';
@@ -298,9 +299,14 @@ export function PartyHost() {
       <div className="tv-l">
         {head}
         <div className="buzzcard" style={{ background: `color-mix(in srgb, ${t.color} 22%, #120e2a)`, boxShadow: `inset 0 0 0 2px ${t.color}` }}>
-          <span className="eyebrow" style={{ color: t.color }}>{st.buzz.playerName} buzzed · {st.buzz.seconds}s</span>
-          <b style={{ color: t.color }}>{t.name}</b>
-          <span className="muted" style={{ fontSize: 'clamp(13px,1.4vw,20px)' }}>Say the song out loud. Worth {PARTY_POINTS[st.stage]} points.</span>
+          <div className="row" style={{ gap: 'clamp(12px,1.8vw,26px)', alignItems: 'center' }}>
+            <BuzzTimer id={`${st.songIndex}-${st.buzz.teamId}-${st.buzz.seconds}`} color={t.color} size="clamp(72px,9vw,130px)" sound />
+            <div className="stack tight grow">
+              <span className="eyebrow" style={{ color: t.color }}>{st.buzz.playerName} buzzed · {st.buzz.seconds}s</span>
+              <b style={{ color: t.color }}>{t.name}</b>
+              <span className="muted" style={{ fontSize: 'clamp(13px,1.4vw,20px)' }}>Say the song out loud. Worth {PARTY_POINTS[st.stage]} points.</span>
+            </div>
+          </div>
         </div>
         <ClipBar stage={st.stage} />
       </div>

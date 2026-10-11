@@ -6,6 +6,7 @@ import { Art, Logo } from '../components/bits';
 import { usePartySounds } from '../lib/partySounds';
 import { unlockSfx } from '../lib/sfx';
 import { HostPanel } from './Remote';
+import { BuzzTimer } from '../components/BuzzTimer';
 
 // The phone side of a party: pick a name and team (or be the judge), then the screen is one big buzzer.
 // No account; we remember the player in localStorage so a refresh or a dropped connection rejoins.
@@ -205,6 +206,7 @@ export function Join() {
       <div className="mid">
         <div className="h1" style={{ color: myTeam.color }}>{state.buzz.playerName === me.name ? 'You buzzed first!' : `${state.buzz.playerName} buzzed!`}</div>
         <div className="muted">Say the song out loud</div>
+        <BuzzTimer id={`${state.songIndex}-${state.buzz.teamId}-${state.buzz.seconds}`} color={myTeam.color} size={110} />
       </div>
     ) : (
       <div className="mid"><div className="h2" style={{ color: other?.color }}>{other?.name} buzzed…</div><div className="muted small">If they're wrong, everyone can buzz again.</div></div>

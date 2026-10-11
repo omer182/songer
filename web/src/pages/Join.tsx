@@ -196,7 +196,7 @@ export function Join() {
         }}
         style={{ background: `radial-gradient(circle at 35% 30%, #fff5 0, transparent 42%), ${myTeam.color}`, boxShadow: `0 10px 0 color-mix(in srgb, ${myTeam.color} 55%, #000)` }}
       >
-        {state.getReady ? 'READY' : 'BUZZ'}
+        BUZZ
       </button>
     );
   } else if (state.phase === 'buzzed' && state.buzz) {

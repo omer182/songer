@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 
 // Build info shown in the corner of every screen. CI passes the commit as APP_VERSION (the Docker
 // build has no .git); locally we ask git, and fall back to "dev".
@@ -16,9 +17,12 @@ function commit(): string {
 }
 
 // The web app lives in web/; the API server runs on 5100 and is proxied in dev.
-export default defineConfig({
+// `vite --mode phone` (npm run dev:phone) serves the same app over https on port 5174 with a self-signed
+// certificate: Spotify's player needs a secure address, so that's how a phone on the Wi-Fi can play songs
+// against the local server. The PC keeps using http://127.0.0.1:5173.
+export default defineConfig(({ mode }) => ({
   root: 'web',
-  plugins: [react()],
+  plugins: mode === 'phone' ? [react(), basicSsl()] : [react()],
   define: {
     __APP_VERSION__: JSON.stringify(pkgVersion),
     __APP_COMMIT__: JSON.stringify(commit()),
@@ -28,7 +32,7 @@ export default defineConfig({
   build: { outDir: '../dist/web', emptyOutDir: true, assetsDir: 'play/assets' },
   server: {
     host: true, // phones on the LAN can reach /play in dev
-    port: 5173,
+    port: mode === 'phone' ? 5174 : 5173,
     strictPort: true,
     proxy: {
       '/api': 'http://127.0.0.1:5100',
@@ -37,4 +41,4 @@ export default defineConfig({
     },
   },
   test: { root: '.', include: ['shared/**/*.test.ts', 'server/**/*.test.ts'] },
-});
+}));

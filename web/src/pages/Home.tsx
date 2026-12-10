@@ -96,7 +96,7 @@ export function Home() {
 
         <p className="muted small center" style={{ margin: 0 }}>
           Built by Rio ·{' '}
-          <a className="muted" href="https://ko-fi.com/omer182" target="_blank" rel="noopener noreferrer">
+          <a className="muted" href="https://ko-fi.com/riothefirst" target="_blank" rel="noopener noreferrer">
             ☕ Support
           </a>
         </p>

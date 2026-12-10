@@ -1,5 +1,7 @@
 # Songer
 
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/omer182)
+
 Name-that-tune on your own Spotify library. You hear the first **half-second** of a song and guess it; every miss or skip plays a little more (0.5s → 1s → 2s → 4s → 8s → 15s). Songs always start from 0:00, like [Songless](https://lessgames.com/songless), but the music is *yours*: your top tracks, liked songs, any band or one of your playlists.
 
 Two ways to play:

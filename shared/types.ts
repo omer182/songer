@@ -85,6 +85,7 @@ export interface Suggestion {
 export type PartyPhase = 'lobby' | 'round' | 'buzzed' | 'reveal' | 'final';
 
 export interface PartyMember {
+  /** Public id, for lists only. Not the id a phone rejoins with: that one stays between the phone and the server. */
   id: string;
   name: string;
   connected: boolean;
@@ -101,6 +102,8 @@ export interface PartyTeam {
 export interface PartyState {
   code: string;
   joinUrl: string;
+  /** Host screens only: the join link for the TV's QR code. It also carries the key that lets a guest be the judge. */
+  joinQrUrl?: string;
   phase: PartyPhase;
   packLabel: string;
   teams: PartyTeam[];

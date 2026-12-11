@@ -20,6 +20,8 @@ interface Saved {
   teamId: string;
 }
 const storeKey = (code: string) => `songer:join:${code}`;
+/** The TV's QR link ends in #j=<key>: only a phone that scanned it may be the judge (a typed room code can't). */
+const judgeKeyFromLink = () => new URLSearchParams(window.location.hash.slice(1)).get('j') || undefined;
 const load = (code: string): Saved | null => {
   try {
     return JSON.parse(localStorage.getItem(storeKey(code)) || 'null');
@@ -41,11 +43,13 @@ export function Join() {
   const [ended, setEnded] = useState(false);
   const meRef = useRef<Saved | null>(null);
   meRef.current = me;
+  /** The party is over (or this seat moved to another tab): stop rejoining on every reconnect. */
+  const doneRef = useRef(false);
   usePartySounds(state, { onlyTeamId: me?.teamId ?? '-' }); // your own team's buzz / right / wrong
 
   const join = useCallback(
     (who: { name: string; teamId: string; playerId?: string }) =>
-      request<{ playerId: string; state: PartyState }>('player:join', { code, ...who, role: who.teamId === JUDGE ? 'judge' : 'player' }).then((r) => {
+      request<{ playerId: string; state: PartyState }>('player:join', { code, ...who, role: who.teamId === JUDGE ? 'judge' : 'player', judgeKey: judgeKeyFromLink() }).then((r) => {
         const m = { playerId: r.playerId, name: who.name, teamId: who.teamId };
         localStorage.setItem(storeKey(code), JSON.stringify(m));
         setMe(m);
@@ -57,20 +61,46 @@ export function Join() {
   useEffect(() => {
     if (!code) return;
     const s = getSocket();
-    const saved = load(code);
+    let saved = load(code);
+    doneRef.current = false;
     if (saved) {
       setName(saved.name);
       setTeamId(saved.teamId);
     }
+    // A party that no longer exists (it ended while this phone slept): say so once, and don't ask again.
+    const gone = (e: Error) => {
+      if (e.message.startsWith('No party')) {
+        doneRef.current = true;
+        if (saved || meRef.current) localStorage.removeItem(storeKey(code));
+        saved = null;
+        if (meRef.current) {
+          setMe(null);
+          return setEnded(true);
+        }
+      }
+      setError(e.message);
+    };
+    const peek = () => request<PartyState>('party:peek', { code }).then(setState).catch(gone);
     const onConnect = () => {
+      if (doneRef.current) return;
       const m = meRef.current ?? saved;
-      if (m) join(m).catch(() => request<PartyState>('party:peek', { code }).then(setState).catch((e) => setError(e.message)));
-      else request<PartyState>('party:peek', { code }).then(setState).catch((e) => setError(e.message));
+      if (m) join(m).catch(peek);
+      else peek();
     };
     const onState = (st: PartyState) => setState(st);
     const onEnded = () => {
+      doneRef.current = true;
+      saved = null;
       setEnded(true);
+      setMe(null);
       localStorage.removeItem(storeKey(code));
+    };
+    // This seat was taken over by a newer connection from the same phone (another tab): this buzzer is dead.
+    const onReplaced = () => {
+      doneRef.current = true;
+      saved = null;
+      setMe(null);
+      setError('This party is now open in another tab on this phone. Tap Join to play here instead.');
     };
     const onJudgeRemoved = () => {
       localStorage.removeItem(storeKey(code));
@@ -83,17 +113,20 @@ export function Join() {
     s.on('party:state', onState);
     s.on('party:ended', onEnded);
     s.on('party:judgeRemoved', onJudgeRemoved);
+    s.on('party:replaced', onReplaced);
     if (s.connected) onConnect();
     return () => {
       s.off('connect', onConnect);
       s.off('party:state', onState);
       s.off('party:ended', onEnded);
       s.off('party:judgeRemoved', onJudgeRemoved);
+      s.off('party:replaced', onReplaced);
     };
   }, [code, join]);
 
   const submitJoin = () => {
     setError(null);
+    doneRef.current = false;
     join({ name: name.trim(), teamId, playerId: me?.playerId ?? load(code)?.playerId }).catch((e: Error) => setError(e.message));
   };
 
@@ -132,6 +165,7 @@ export function Join() {
 
   const myTeam = state.teams.find((t) => t.id === me?.teamId);
   const judgeTaken = !!state.judge?.connected;
+  const canJudge = !judgeTaken && !!judgeKeyFromLink();
 
   /* ----- pick name + team ----- */
   if (!me || !myTeam) {
@@ -150,12 +184,12 @@ export function Join() {
                 <span className="small muted">{t.members.map((m) => m.name).join(', ')}</span>
               </button>
             ))}
-            <button aria-pressed={teamId === JUDGE} disabled={judgeTaken} style={{ color: 'var(--violet)', opacity: judgeTaken ? 0.5 : 1 }} onClick={() => setTeamId(JUDGE)}>
+            <button aria-pressed={teamId === JUDGE} disabled={!canJudge} style={{ color: 'var(--violet)', opacity: canJudge ? 1 : 0.5 }} onClick={() => setTeamId(JUDGE)}>
               <span className="sw" style={{ background: 'var(--violet)' }} />
               <span className="grow" style={{ color: 'var(--fg)' }}>
                 Be the judge
                 <span className="small muted" style={{ display: 'block', fontFamily: 'var(--body)', fontWeight: 400 }}>
-                  {judgeTaken ? `${state.judge!.name} is the judge` : 'See the answers, run the game, no team'}
+                  {judgeTaken ? `${state.judge!.name} is the judge` : canJudge ? 'See the answers, run the game, no team' : 'Scan the QR code on the TV to be the judge'}
                 </span>
               </span>
             </button>

@@ -12,7 +12,7 @@ import { accessToken, authorizeUrl, completeLogin, SpotifyError } from './spotif
 import {
   buildPool, libraryStatus, listArtists, listPlaylists, saveSoloResult, searchArtists, suggest, syncLibrary,
 } from './library.js';
-import { attachParty } from './party.js';
+import { allowSocketRequest, attachParty } from './party.js';
 import { searchDeezerPlaylists } from './deezer.js';
 import { getLyrics } from './lyrics.js';
 import { SOCKET_PATH, type Me, type Source } from '../shared/types.js';
@@ -205,7 +205,8 @@ if (fs.existsSync(path.join(webDir, 'index.html'))) {
 }
 
 const server = http.createServer(app);
-const io = new Server(server, { path: SOCKET_PATH, cors: { origin: false } });
+// Guests send tiny messages and the host at most 50 songs: no megabyte frames. Only this site's pages may connect.
+const io = new Server(server, { path: SOCKET_PATH, cors: { origin: false }, maxHttpBufferSize: 256 * 1024, allowRequest: allowSocketRequest });
 attachParty(io);
 
 server.listen(config.port, () => {

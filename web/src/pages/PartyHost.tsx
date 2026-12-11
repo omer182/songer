@@ -78,8 +78,10 @@ export function PartyHost() {
   }, []);
 
   useEffect(() => {
-    if (state?.joinUrl) QRCode.toDataURL(state.joinUrl, { margin: 1, width: 440, color: { dark: '#14112b', light: '#ffffff' } }).then(setQr);
-  }, [state?.joinUrl]);
+    // The QR link carries the judge key; the address printed next to it (for typing) doesn't.
+    const link = state?.joinQrUrl ?? state?.joinUrl;
+    if (link) QRCode.toDataURL(link, { margin: 1, width: 440, color: { dark: '#14112b', light: '#ffffff' } }).then(setQr);
+  }, [state?.joinQrUrl, state?.joinUrl]);
 
   useEffect(() => {
     if (state?.phase === 'final') confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 } });

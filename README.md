@@ -101,7 +101,7 @@ Each song: the 0.5s clip plays automatically. Type to search, pick a suggestion,
 2. Home → **Party** → pick the music, number of songs, and 2 to 4 teams → **Open lobby on TV** → **Fullscreen** (`F`).
 3. Guests scan the QR (or open `/play` and type the 4-letter code), type a name and pick a team.
 4. **Judge**: someone needs to see the answers to rule on shouted guesses. Any of these works, at the same time:
-   - **One guest as judge**: on the join screen pick **Be the judge**. Their phone shows the answer and all controls. One judge per party; the TV shows who it is, and the laptop's "Judge: name ✕" button removes them. Judges can't end the party.
+   - **One guest as judge**: on the join screen pick **Be the judge** (only offered to a phone that scanned the TV's QR code, which carries a key; typing the 4-letter code lets you join a team but not judge). Their phone shows the answer and all controls. One judge per party; the TV shows who it is, and the laptop's "Judge: name ✕" button removes them. Judges can't end the party.
    - **Your phone as host remote**: on the laptop, **📱 Host remote** shows a one-time QR (5 minutes) that signs your phone in as you and opens `/play/host`, with answers and controls. It only uses `/play/*`, so it works behind the guest bypass.
    - **The laptop keyboard** (the TV shows no answers, so this is for when you know the songs):
 
